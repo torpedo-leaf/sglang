@@ -611,7 +611,7 @@ class Glm4vImageProcessor(SGLangBaseProcessor):
         mm_items = super()._postprocess_mm_items_before_transport(
             mm_items, images=images
         )
-        if self.hf_config.model_type == "glm5_next":
+        if self.hf_config.model_type in ("glm5_next", "glm_loop"):
             max_patches = envs.SGLANG_GLM5_NEXT_VISION_MAX_PATCHES.get()
             if max_patches <= 0:
                 return mm_items

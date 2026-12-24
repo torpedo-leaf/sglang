@@ -431,10 +431,12 @@ def _default_glm5_next_split_env(monkeypatch):
     monkeypatch.delenv("SGLANG_VLM_CACHE_SIZE_MB", raising=False)
 
 
-def _glm5_next_processor(pixel_dtype=None, out_hidden_size=1 << 26):
+def _glm5_next_processor(
+    pixel_dtype=None, out_hidden_size=1 << 26, model_type="glm5_next"
+):
     proc, vc = _processor(), _NS(spatial_merge_size=2, out_hidden_size=out_hidden_size)
     cfg = _NS(
-        **dict(model_type="glm5_next", image_token_id=99, video_start_token_id=101),
+        **dict(model_type=model_type, image_token_id=99, video_start_token_id=101),
         video_end_token_id=102,
         rope_scaling={"mrope_section": [8, 12, 12]},
         vision_config=vc,
@@ -574,6 +576,36 @@ def test_glm5_next_video_items_and_mrope_match_hf_layout(media):
     legacy, _, _ = _glm5_next_hf_fixture(proc, media)
     pos, d = proc.compute_mrope_positions(legacy.input_ids, legacy.mm_items)
     assert torch.equal(pos, out.mrope_positions) and torch.equal(d, delta)
+
+
+def test_glm_loop_video_items_split_and_mrope_match_hf_layout():
+    media = [(_V, 2, 2, 4, 4), (_I, 1, 2, 2, 0), (_V, 3, 4, 4, 6)]
+    proc = _glm5_next_processor(model_type="glm_loop")
+    out, ret, offs = _glm5_next_hf_fixture(proc, media)
+    assert out.input_ids == ret.input_ids[0].tolist()
+    imgs = [i for i in out.mm_items if i.is_image()]
+    vids = [i for i in out.mm_items if i.is_video()]
+    assert [i.offsets for i in imgs] == [[o] for o in offs[_I]]
+    assert [i.offsets for i in vids] == [[o] for o in offs[_V]]
+    vgrid = ret.video_grid_thw.tolist()
+    exp_grids = [[1, h, w] for t, h, w in vgrid for _ in range(t)]
+    assert [i.video_grid_thw[0].tolist() for i in vids] == exp_grids
+    assert torch.equal(torch.cat([i.feature for i in vids]), ret.pixel_values_videos)
+    expected, delta = _rope(proc, ret.input_ids, ret, ret.attention_mask)
+    assert torch.equal(out.mrope_positions, expected.squeeze(1))
+    assert torch.equal(out.mrope_position_delta, delta)
+    # Recompute M-RoPE from the sliced mm_items (reversed) and check routing groups.
+    recomputed_pos, recomputed_delta = proc.compute_mrope_positions(
+        out.input_ids, out.mm_items[::-1]
+    )
+    assert torch.equal(recomputed_pos, out.mrope_positions)
+    assert torch.equal(recomputed_delta, delta)
+    assert [i.routing_group_index for i in vids] == [0, 0, 1, 1, 1]
+
+    # Non-GLM5Next/GLM-Loop model types keep video items unsplit.
+    legacy_proc = _glm5_next_processor(model_type="glm4v")
+    legacy_out, _, _ = _glm5_next_hf_fixture(legacy_proc, [(_V, 3, 4, 2, 6)])
+    assert len([i for i in legacy_out.mm_items if i.is_video()]) == 1
 
 
 def test_scheduler_mrope_recompute_uses_unpadded_or_expanded_padded_ids():
