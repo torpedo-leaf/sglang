@@ -53,6 +53,7 @@ logger = logging.getLogger(__name__)
 
 
 class GlmLoopForConditionalGenerationNextN(Glm5NextForConditionalGenerationNextN):
+    supports_pd_decode_metadata_only_mm_inputs = True
     # enorm/hnorm run on RMSNorm like every target norm, so the draft keeps the
     # reference's eh_proj input bit for bit.
     fuse_eh_norm = False

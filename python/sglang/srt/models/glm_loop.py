@@ -1024,6 +1024,8 @@ class GlmLoopModel(Glm5NextModel):
 class GlmLoopForConditionalGeneration(Glm5NextForConditionalGeneration):
     """GLM-5 LoopLM, with the GLM-5-Next vision tower."""
 
+    supports_pd_decode_metadata_only_mm_inputs = True
+
     def __init__(
         self,
         config: GlmLoopConfig,
