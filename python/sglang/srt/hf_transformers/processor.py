@@ -602,7 +602,7 @@ def _get_processor(
     _fix_added_tokens_encoding(tokenizer)
 
     if (
-        config.model_type == "glm5_next"
+        config.model_type in ("glm5_next", "glm_loop")
         and model_name is not None
         and model_name != tokenizer_name
         and isinstance(processor, PreTrainedTokenizerBase)
