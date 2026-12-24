@@ -159,6 +159,18 @@ class TestGlm5NextFeatureMaterialization(CustomTestCase):
         self.assertTrue(_can_skip_pre_embed_feature_move(model.get_image_feature))
         self.assertTrue(_can_skip_pre_embed_feature_move(model.get_video_feature))
 
+    def test_pre_embed_feature_move_is_deferred_for_glm_loop(self):
+        class GlmLoopForConditionalGeneration(Glm5NextForConditionalGeneration):
+            pass
+
+        model = GlmLoopForConditionalGeneration.__new__(GlmLoopForConditionalGeneration)
+        torch.nn.Module.__init__(model)
+        model.visual = _RecordingVisual()
+        model.use_data_parallel = False
+        self.assertTrue(_can_skip_pre_embed_feature_move(model.get_image_feature))
+        self.assertTrue(_can_skip_pre_embed_feature_move(model.get_video_feature))
+        self.assertFalse(_can_skip_pre_embed_feature_move(model.forward))
+
     def test_dp_path_tp1_rejects_mismatched_item_rows(self):
         from sglang.srt.multimodal import mm_utils as mm_utils_mod
 
